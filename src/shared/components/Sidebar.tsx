@@ -21,7 +21,6 @@ export const Sidebar = () => {
     { name: "Consumption", path: "/end-user/consumption", icon: "◷" },
     { name: "My Bills", path: "/end-user/bills", icon: "▤" },
     { name: "Payments", path: "/end-user/payments", icon: "₹" },
-    { name: "Alerts", path: "/end-user/alerts", icon: "⚠" },
     { name: "Notifications", path: "/end-user/notifications", icon: "♢" },
     { name: "My Profile", path: "/end-user/profile", icon: "◎" },
   ];
@@ -32,10 +31,10 @@ export const Sidebar = () => {
    
     { name: "Meters", path: "/zone-admin/meters", icon: "⚡" },
     { name: "Customers", path: "/zone/customer", icon: "◷" },
-    { name: "Bills", path: "/zone/bills", icon: "▤" },
-    { name: "Alerts", path: "/zone/alerts", icon: "⚠" },
-    { name: "Users", path: "/zone/users", icon: "♙" },
-    { name: "Audit Logs", path: "/zone/audit-logs", icon: "☷" },
+    // { name: "Bills", path: "/zone/bills", icon: "▤" },
+    // { name: "Alerts", path: "/zone/alerts", icon: "⚠" },
+    // { name: "Users", path: "/zone/users", icon: "♙" },
+    // { name: "Audit Logs", path: "/zone/audit-logs", icon: "☷" },
   ];
 
   // Navigation links for Enterprise Admin

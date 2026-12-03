@@ -1,12 +1,12 @@
 
 import http from "../../auth/services/http";
-import type { DashboardData } from "../types/dashboardTypes";
+import type { DashboardResponse } from "../types/dashboardTypes";
 
-// Fetch dashboard data for the logged-in End User
+// Fetch dashboard information for the logged-in user
 export const getEndUserDashboard = async (
   userId: string
-): Promise<DashboardData> => {
-  const response = await http.get<DashboardData>(
+): Promise<DashboardResponse> => {
+  const response = await http.get<DashboardResponse>(
     `/Dashboard/end-user/${userId}`
   );
 
