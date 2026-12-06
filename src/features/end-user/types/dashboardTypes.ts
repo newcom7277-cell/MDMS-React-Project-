@@ -5,7 +5,7 @@ export interface DashboardResponse {
   zoneName: string;
   totalMeters: number;
 
-  primaryMeter: {
+  primaryMeter?: {
     id: string;
     tariffCategory: string;
     lastReading: number;
@@ -13,7 +13,7 @@ export interface DashboardResponse {
     status: string;
   };
 
-  currentMonthBill: {
+  currentMonthBill?: {
     billId: string;
     billingMonth: string;
     consumptionUnits: number;
@@ -24,14 +24,14 @@ export interface DashboardResponse {
 
   outstandingBalance: number;
 
-  lastPayment: {
+  lastPayment?: {
     paymentId: string;
     amount: number;
     method: string;
     paidOn: string;
   };
 
-  consumptionGraph: {
+  consumptionGraph?: {
     total: number;
     average: number;
     max: number;
@@ -40,4 +40,23 @@ export interface DashboardResponse {
     current: number[];
     previous: number[];
   };
+
+  recentBills: Array<{
+    id: string;
+    billingMonth: string;
+    totalUnits: number;
+    amount: number;
+    dueDate?: string;
+    status: string;
+    paidDate?: string;
+  }>;
+
+  recentAlerts: Array<{
+    id: string;
+    type: string;
+    severity: string;
+    status?: string;
+    message: string;
+    createdAt?: string;
+  }>;
 }

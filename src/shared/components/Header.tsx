@@ -1,144 +1,138 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Bell, CheckCheck, LogOut, Menu } from "lucide-react";
+import { toast } from "react-toastify";
 import { useUser } from "../context/UserContext";
+import http from "../../features/auth/services/http";
 
 interface HeaderProps {
-  title?: string;
+  title: string;
+  onMenuClick: () => void;
 }
 
-export const Header = ({ title = "Dashboard" }: HeaderProps) => {
-  // Get logged-in user details and setUser function
-  const { user, setUser } = useUser();
+interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
 
-  // Used to open and close the profile dropdown
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-
+// Top header bar with mobile hamburger button, page title, live unread notification bell, and logout
+export const Header = ({ title, onMenuClick }: HeaderProps) => {
+  const { user, logout } = useUser();
   const navigate = useNavigate();
 
-  // Convert role values into readable names
-  const getRoleName = (role: string) => {
-    switch (role) {
-      case "zone_admin":
-        return "Zone Admin";
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
-      case "end_user":
-        return "End User";
-
-      case "enterprise":
-        return "Enterprise Admin";
-
-      default:
-        return role;
+  // Fetch latest notifications for the logged-in user
+  const fetchNotifications = async () => {
+    if (!user?.id) return;
+    try {
+      const res = await http.get<NotificationItem[]>(`/Notifications?userId=${user.id}`);
+      setNotifications(res.data.slice(0, 6));
+    } catch {
+      // Ignore silent header poll errors
     }
   };
 
-  // Logout: clear Context and LocalStorage
-  const handleLogout = () => {
-    setUser(null);
-    navigate("/login");
+  useEffect(() => {
+    fetchNotifications();
+  }, [user?.id]);
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const handleMarkAllRead = async () => {
+    try {
+      await http.post("/Notifications/read-all");
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      toast.success("All notifications marked as read");
+    } catch {
+      toast.error("Failed to mark notifications as read");
+    }
   };
 
-  // Get first letter of user's name for fallback avatar
-  const userInitial = user?.name?.charAt(0).toUpperCase() || "U";
+  const handleLogout = async () => {
+    await logout();
+    toast.info("Logged out successfully");
+    navigate("/login", { replace: true });
+  };
 
   return (
-    <header className="h-20 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between shadow-sm">
-
-      {/* LEFT SIDE - PAGE TITLE */}
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-slate-800">
-          {title}
-        </h1>
-
-        <p className="hidden sm:block text-sm text-slate-500 mt-1">
-          Meter Data Management System
-        </p>
+    <header className="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          onClick={onMenuClick}
+          className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+          aria-label="Open navigation"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <h1 className="text-lg font-semibold text-slate-900 truncate">{title}</h1>
       </div>
 
-      {/* RIGHT SIDE - USER PROFILE */}
-      <div className="relative">
+      <div className="flex items-center gap-3">
+        {/* Notification Bell */}
+        <div className="relative">
+          <button
+            onClick={() => setDropdownOpen((o) => !o)}
+            className="relative p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+            aria-label="Notifications"
+          >
+            <Bell className="w-5 h-5" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                {unreadCount}
+              </span>
+            )}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setIsProfileOpen(!isProfileOpen)}
-          className="flex items-center gap-3 rounded-xl px-2 sm:px-3 py-2 hover:bg-slate-100 transition"
-        >
-
-          {/* USER AVATAR */}
-          {user?.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt="User profile"
-              className="w-10 h-10 rounded-full object-cover border border-slate-200"
-            />
-          ) : (
-            <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-bold">
-              {userInitial}
+          {dropdownOpen && (
+            <div className="absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-xl shadow-lg py-2 z-50">
+              <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-800">
+                  Notifications ({unreadCount} unread)
+                </span>
+                {unreadCount > 0 && (
+                  <button
+                    onClick={handleMarkAllRead}
+                    className="text-xs text-indigo-600 hover:text-indigo-700 font-medium inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5" /> Mark all read
+                  </button>
+                )}
+              </div>
+              <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                {notifications.length === 0 ? (
+                  <p className="px-4 py-6 text-xs text-slate-500 text-center">
+                    No notifications yet.
+                  </p>
+                ) : (
+                  notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`px-4 py-2.5 text-xs ${n.isRead ? "bg-white" : "bg-indigo-50/50"}`}
+                    >
+                      <p className="font-medium text-slate-900">{n.title}</p>
+                      <p className="text-slate-500 mt-0.5 line-clamp-2">{n.message}</p>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           )}
+        </div>
 
-          {/* USER NAME, ID AND ROLE */}
-          <div className="hidden sm:block text-left">
-            <p className="text-sm font-semibold text-slate-800">
-              {user?.name || "User"}
-            </p>
-
-            {/* NEW: Show User ID beside name */}
-            <p className="text-xs text-slate-500">
-              ID: {user?.id || "N/A"}
-            </p>
-
-            <p className="text-xs text-slate-500">
-              {user?.role ? getRoleName(user.role) : "Guest"}
-            </p>
-          </div>
-
-          {/* DROPDOWN ARROW */}
-          <span className="text-slate-500 text-sm">
-            {isProfileOpen ? "▲" : "▼"}
-          </span>
-
+        {/* Logout button */}
+        <button
+          onClick={handleLogout}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Logout</span>
         </button>
-
-        {/* PROFILE DROPDOWN */}
-        {isProfileOpen && (
-          <div className="absolute right-0 top-14 w-64 bg-white border border-slate-200 rounded-xl shadow-lg p-4 z-50">
-
-            <div className="border-b border-slate-100 pb-3 mb-3">
-              <p className="font-semibold text-slate-800">
-                {user?.name || "User"}
-              </p>
-
-              <p className="text-sm text-slate-500 break-all mt-1">
-                {user?.email}
-              </p>
-
-              {/* NEW: Show User ID in dropdown */}
-              <p className="text-sm text-slate-500 mt-1">
-                User ID: {user?.id || "N/A"}
-              </p>
-
-              <p className="text-xs text-blue-700 font-medium mt-2">
-                {user?.role ? getRoleName(user.role) : "Guest"}
-              </p>
-            </div>
-
-            {/* LOGOUT BUTTON */}
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="w-full flex items-center gap-2 text-left text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg px-3 py-2 transition"
-            >
-              <span>↪</span>
-              Logout
-            </button>
-
-          </div>
-        )}
-
       </div>
-
     </header>
   );
 };

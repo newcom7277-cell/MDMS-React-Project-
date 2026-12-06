@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { useUser } from "../../../shared/context/UserContext";
+import http from "../../auth/services/http";
 
 import { getZoneCustomers } from "../services/zoneCustomerService";
 
@@ -52,6 +55,27 @@ const Customer = () => {
 
     fetchCustomers();
   }, [zoneId]);
+
+  // Deletes a customer after showing a confirmation popup
+  const handleDeleteCustomer = async (customer: ZoneCustomer) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${customer.name}"? This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    try {
+      // Call backend DELETE /api/Users/{id} (Zone Admin is allowed for customers in their own zone)
+      await http.delete(`/Users/${customer.id}`);
+      // Remove the deleted customer from the screen immediately
+      setCustomers((prev) => prev.filter((c) => c.id !== customer.id));
+      toast.success(`Customer "${customer.name}" deleted successfully!`);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        "Failed to delete customer.";
+      toast.error(msg);
+    }
+  };
 
   // Loading UI
   if (loading) {
@@ -105,10 +129,17 @@ const Customer = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {customers.map((customer) => (
-            <ZoneCustomerCard
-              key={customer.id}
-              customer={customer}
-            />
+            <div key={customer.id} className="relative group">
+              <ZoneCustomerCard customer={customer} />
+              {/* Delete button in top-right corner of each customer card */}
+              <button
+                onClick={() => handleDeleteCustomer(customer)}
+                title="Delete customer"
+                className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 text-xs font-medium hover:bg-rose-50 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete Customer
+              </button>
+            </div>
           ))}
         </div>
       )}

@@ -1,231 +1,137 @@
-
 import { useEffect, useState } from "react";
+import { Download } from "lucide-react";
+import { toast } from "react-toastify";
+import http from "../../auth/services/http";
 import { useUser } from "../../../shared/context/UserContext";
-import type { Bill } from "../types/billTypes";
-import { getUserBills } from "../services/billService";
+import { StatusBadge } from "../../../shared/components/StatusBadge";
+import { LoadingSpinner } from "../../../shared/components/FeedbackStates";
+
+interface BillItem {
+  id: string;
+  meterId: string;
+  billingMonth: string;
+  totalUnits: number;
+  amount: number;
+  dueDate: string;
+  status: string;
+}
+
+// End-User Bills page: server-side paginated bills with status filter and PDF download
 export const MyBills = () => {
   const { user } = useUser();
-
-  const [bills, setBills] = useState<Bill[]>([]);
+  const [bills, setBills] = useState<BillItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reload, setReload] = useState(0);
 
-  const userId = user?.id;
-
-  // Fetch bills whenever the logged-in user changes
   useEffect(() => {
-    const fetchBills = async () => {
-      if (!userId) {
-        setError("User ID is missing.");
-        setLoading(false);
-        return;
-      }
+    if (!user?.id) return;
+    setLoading(true);
+    http
+      .get<{ items: BillItem[]; totalPages: number }>("/Bills", {
+        params: { userId: user.id, status: statusFilter || undefined, page, pageSize: 10 },
+      })
+      .then((res) => {
+        setBills(res.data.items ?? []);
+        setTotalPages(res.data.totalPages || 1);
+      })
+      .catch(() => toast.error("Failed to load bills"))
+      .finally(() => setLoading(false));
+  }, [user?.id, page, statusFilter]);
 
-      try {
-        setLoading(true);
-        setError("");
-
-        const data = await getUserBills(userId);
-
-        // Newest billing month first
-        const sortedBills = [...data].sort((a, b) =>
-          b.billingMonth.localeCompare(a.billingMonth)
-        );
-
-        setBills(sortedBills);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to fetch bills."
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchBills();
-  }, [userId, reload]);
-
-  // Calculate summary values
-  const paidBills = bills.filter(
-    (bill) => bill.status.toLowerCase() === "paid"
-  ).length;
-
-  const unpaidBills = bills.filter(
-    (bill) => bill.status.toLowerCase() !== "paid"
-  );
-
-  const pendingAmount = unpaidBills.reduce(
-    (total, bill) => total + bill.amount,
-    0
-  );
-
-  const formatDate = (date: string) =>
-    new Date(date).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-
-  const formatMonth = (month: string) => {
-    const [year, monthNumber] = month.split("-");
-    return new Date(Number(year), Number(monthNumber) - 1)
-      .toLocaleDateString("en-IN", {
-        month: "long",
-        year: "numeric",
-      });
+  const downloadPdf = async (billId: string) => {
+    try {
+      const res = await http.get(`/Bills/${billId}/pdf`, { responseType: "blob" });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${billId}.pdf`;
+      a.click();
+    } catch {
+      toast.error("Failed to download PDF");
+    }
   };
 
-  const formatAmount = (amount: number) =>
-    amount.toLocaleString("en-IN", {
-      style: "currency",
-      currency: "INR",
-    });
+  if (loading) return <LoadingSpinner label="Loading bills..." />;
 
   return (
-    <div className="space-y-6">
-
-      {/* Page heading */}
-      <div>
-        <h2 className="text-2xl font-bold text-slate-800">
-          My Bills
-        </h2>
-        <p className="text-sm text-slate-500 mt-1">
-          View your monthly electricity bills and payment status.
-        </p>
+    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-slate-900">Billing History</h2>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
+        >
+          <option value="">All Statuses</option>
+          <option value="Paid">Paid</option>
+          <option value="Pending">Pending</option>
+          <option value="Overdue">Overdue</option>
+        </select>
       </div>
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-sm text-slate-500">Total Bills</p>
-          <h3 className="text-3xl font-bold text-slate-800 mt-2">
-            {bills.length}
-          </h3>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-sm text-slate-500">Paid Bills</p>
-          <h3 className="text-3xl font-bold text-green-600 mt-2">
-            {paidBills}
-          </h3>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-sm text-slate-500">Unpaid Bills</p>
-          <h3 className="text-3xl font-bold text-orange-600 mt-2">
-            {unpaidBills.length}
-          </h3>
-        </div>
-
-        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-          <p className="text-sm text-slate-500">Unpaid Amount</p>
-          <h3 className="text-2xl font-bold text-slate-800 mt-2">
-            {formatAmount(pendingAmount)}
-          </h3>
-        </div>
-
-      </div>
-
-      {/* Bills table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-
-        <div className="p-5 border-b border-slate-200">
-          <h3 className="text-lg font-semibold text-slate-800">
-            Billing History
-          </h3>
-          <p className="text-sm text-slate-500 mt-1">
-            Your previous and current electricity bills.
-          </p>
-        </div>
-
-        {loading ? (
-          <div className="p-10 text-center text-slate-500">
-            Loading your bills...
-          </div>
-        ) : error ? (
-          <div className="p-10 text-center">
-            <p className="text-red-600 mb-4">{error}</p>
-            <button
-              onClick={() => setReload((previous) => previous + 1)}
-              className="bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700"
-            >
-              Try Again
-            </button>
-          </div>
-        ) : bills.length === 0 ? (
-          <div className="p-10 text-center text-slate-500">
-            No bills found for your account.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-
-              <thead className="bg-slate-50 text-slate-600">
-                <tr>
-                  <th className="px-5 py-4">Bill ID</th>
-                  <th className="px-5 py-4">Billing Month</th>
-                  <th className="px-5 py-4">Meter ID</th>
-                  <th className="px-5 py-4">Units</th>
-                  <th className="px-5 py-4">Due Date</th>
-                  <th className="px-5 py-4">Amount</th>
-                  <th className="px-5 py-4">Status</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {bills.map((bill) => (
-                  <tr
-                    key={bill.id}
-                    className="hover:bg-slate-50 transition"
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-slate-50 text-slate-600 text-xs uppercase">
+            <tr>
+              <th className="px-4 py-3">Bill ID</th>
+              <th className="px-4 py-3">Month</th>
+              <th className="px-4 py-3">Meter</th>
+              <th className="px-4 py-3">Units</th>
+              <th className="px-4 py-3">Amount</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">PDF</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {bills.map((b) => (
+              <tr key={b.id} className="hover:bg-slate-50/70">
+                <td className="px-4 py-3 font-medium text-slate-900">{b.id}</td>
+                <td className="px-4 py-3">{b.billingMonth}</td>
+                <td className="px-4 py-3">{b.meterId}</td>
+                <td className="px-4 py-3">{b.totalUnits} kWh</td>
+                <td className="px-4 py-3 font-medium">₹{b.amount}</td>
+                <td className="px-4 py-3">
+                  <StatusBadge status={b.status} />
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <button
+                    onClick={() => downloadPdf(b.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer"
                   >
-                    <td className="px-5 py-4 font-medium text-slate-800">
-                      {bill.id}
-                    </td>
+                    <Download className="w-3.5 h-3.5" /> PDF
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-                    <td className="px-5 py-4 text-slate-600">
-                      {formatMonth(bill.billingMonth)}
-                    </td>
-
-                    <td className="px-5 py-4 text-slate-600">
-                      {bill.meterId}
-                    </td>
-
-                    <td className="px-5 py-4 text-slate-600">
-                      {bill.totalUnits} kWh
-                    </td>
-
-                    <td className="px-5 py-4 text-slate-600">
-                      {formatDate(bill.dueDate)}
-                    </td>
-
-                    <td className="px-5 py-4 font-medium text-slate-800">
-                      {formatAmount(bill.amount)}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          bill.status.toLowerCase() === "paid"
-                            ? "bg-green-100 text-green-700"
-                            : bill.status.toLowerCase() === "overdue"
-                            ? "bg-red-100 text-red-700"
-                            : "bg-orange-100 text-orange-700"
-                        }`}
-                      >
-                        {bill.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-
-            </table>
-          </div>
-        )}
+      <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
+        <span>
+          Page {page} of {totalPages}
+        </span>
+        <div className="flex gap-2">
+          <button
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+            className="px-3 py-1 border border-slate-200 rounded-lg disabled:opacity-50 cursor-pointer"
+          >
+            Previous
+          </button>
+          <button
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => p + 1)}
+            className="px-3 py-1 border border-slate-200 rounded-lg disabled:opacity-50 cursor-pointer"
+          >
+            Next
+          </button>
+        </div>
       </div>
     </div>
   );

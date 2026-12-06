@@ -1,28 +1,17 @@
-
 import { useEffect, useState } from "react";
-
 import { useUser } from "../../../shared/context/UserContext";
-
 import { getConsumptionSeries } from "../services/consumptionService";
 import type { ConsumptionSeries } from "../types/consumptionTypes";
-
 import ConsumptionChart from "../components/ConsumptionChart";
 
+// End-User Consumption Page: fits on one desktop screen with 4 summary cards + dual-line chart
 const Consumption = () => {
   const { user } = useUser();
-
-  const [consumptionData, setConsumptionData] = useState<
-    ConsumptionSeries[]
-  >([]);
-
-  const [selectedRange, setSelectedRange] = useState<"week" | "month">(
-    "month"
-  );
-
+  const [consumptionData, setConsumptionData] = useState<ConsumptionSeries[]>([]);
+  const [selectedRange, setSelectedRange] = useState<"week" | "month">("month");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Fetch consumption data for the logged-in user
   useEffect(() => {
     const fetchConsumption = async () => {
       if (!user?.id) {
@@ -33,9 +22,7 @@ const Consumption = () => {
       try {
         setLoading(true);
         setError("");
-
         const data = await getConsumptionSeries(user.id);
-
         setConsumptionData(data);
       } catch (err) {
         console.error("Failed to fetch consumption:", err);
@@ -48,14 +35,11 @@ const Consumption = () => {
     fetchConsumption();
   }, [user?.id]);
 
-  // Select weekly or monthly data from the API response
-  const selectedData = consumptionData.find(
-    (item) => item.range === selectedRange
-  );
+  const selectedData = consumptionData.find((item) => item.range === selectedRange);
 
   if (loading) {
     return (
-      <div className="p-6 text-slate-500">
+      <div className="p-4 text-sm text-slate-500 dark:text-slate-400">
         Loading consumption data...
       </div>
     );
@@ -63,7 +47,7 @@ const Consumption = () => {
 
   if (error) {
     return (
-      <div className="rounded-xl bg-red-50 p-6 text-red-600">
+      <div className="rounded-xl bg-red-50 dark:bg-red-950/40 p-4 text-sm text-red-600 dark:text-red-400">
         {error}
       </div>
     );
@@ -71,117 +55,94 @@ const Consumption = () => {
 
   if (!selectedData) {
     return (
-      <div className="rounded-xl bg-slate-50 p-6 text-slate-500">
+      <div className="rounded-xl bg-slate-50 dark:bg-slate-900 p-4 text-sm text-slate-500 dark:text-slate-400">
         No consumption data available.
       </div>
     );
   }
 
-  // Summary cards use values returned by the backend
   const summaryCards = [
     {
       title: "Total Consumption",
       value: selectedData.totalConsumption,
       unit: "kWh",
-      color: "text-blue-600",
-      bg: "bg-blue-50",
+      color: "text-blue-600 dark:text-blue-400",
     },
     {
       title: "Daily Average",
       value: selectedData.averageConsumption,
       unit: "kWh",
-      color: "text-violet-600",
-      bg: "bg-violet-50",
+      color: "text-violet-600 dark:text-violet-400",
     },
     {
       title: "Peak Usage",
       value: selectedData.maxUsage,
       unit: "kWh",
-      color: "text-orange-600",
-      bg: "bg-orange-50",
+      color: "text-orange-600 dark:text-orange-400",
     },
     {
       title: "Lowest Usage",
       value: selectedData.minUsage,
       unit: "kWh",
-      color: "text-emerald-600",
-      bg: "bg-emerald-50",
+      color: "text-emerald-600 dark:text-emerald-400",
     },
   ];
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      {/* Page heading and range selector */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 lg:h-[calc(100vh-5.5rem)]">
+      {/* Compact Header + Week/Month Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">
+          <h1 className="text-[22px] leading-tight font-bold text-slate-900 dark:text-slate-100">
             My Consumption
           </h1>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Track your electricity usage
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Track your electricity usage across periods
           </p>
         </div>
 
-        <div className="flex rounded-xl border border-slate-200 bg-white p-1">
-          <button
-            onClick={() => setSelectedRange("week")}
-            className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-              selectedRange === "week"
-                ? "bg-blue-600 text-white shadow"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            Week
-          </button>
-
-          <button
-            onClick={() => setSelectedRange("month")}
-            className={`rounded-lg px-5 py-2 text-sm font-medium transition ${
-              selectedRange === "month"
-                ? "bg-blue-600 text-white shadow"
-                : "text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            Month
-          </button>
+        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 shadow-sm">
+          {(["week", "month"] as const).map((range) => (
+            <button
+              key={range}
+              type="button"
+              onClick={() => setSelectedRange(range)}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
+                selectedRange === range
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              {range}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Consumption summary cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 4 Compact Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
         {summaryCards.map((card) => (
           <div
             key={card.title}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 shadow-sm"
           >
-            <div
-              className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${card.bg}`}
-            >
-              <span className={`text-xl font-bold ${card.color}`}>
-                ⚡
-              </span>
-            </div>
-
-            <p className="text-sm text-slate-500">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {card.title}
             </p>
-
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-slate-800">
-                {card.value}
-              </span>
-
-              <span className="text-sm text-slate-500">
+            <p className={`text-[22px] leading-tight font-bold mt-1 ${card.color}`}>
+              {card.value}{" "}
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {card.unit}
               </span>
-            </div>
+            </p>
           </div>
         ))}
       </div>
 
-      {/* Current vs previous consumption chart */}
-      <ConsumptionChart data={selectedData} />
+      {/* Consumption Trend Chart filling remaining viewport height */}
+      <div className="lg:flex-1 lg:min-h-0">
+        <ConsumptionChart data={selectedData} />
+      </div>
     </div>
   );
 };

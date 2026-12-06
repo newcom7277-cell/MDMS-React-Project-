@@ -1,95 +1,72 @@
-
 interface AlertSeverityChartProps {
   critical: number;
   warning: number;
   info: number;
 }
 
+// Compact horizontal severity indicators for zone alerts
 export const AlertSeverityChart = ({
   critical,
   warning,
   info,
 }: AlertSeverityChartProps) => {
-  // Find the largest alert count for scaling
+  const totalAlerts = critical + warning + info;
   const maxValue = Math.max(critical, warning, info, 1);
 
-  // Alert category details
   const alertTypes = [
     {
       title: "Critical",
       value: critical,
       color: "bg-red-500",
-      textColor: "text-red-600",
+      textColor: "text-red-600 dark:text-red-400",
     },
     {
       title: "Warning",
       value: warning,
       color: "bg-amber-500",
-      textColor: "text-amber-600",
+      textColor: "text-amber-600 dark:text-amber-400",
     },
     {
       title: "Info",
       value: info,
       color: "bg-blue-500",
-      textColor: "text-blue-600",
+      textColor: "text-blue-600 dark:text-blue-400",
     },
   ];
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-      <h3 className="text-lg font-semibold text-gray-800">
-        Alert Severity
-      </h3>
+    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between h-full">
+      <div className="flex items-center justify-between">
+        <h3 className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">
+          Alert Severity
+        </h3>
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+          Total: {totalAlerts}
+        </span>
+      </div>
 
-      <p className="text-sm text-gray-500 mt-1">
-        Alerts grouped by severity
-      </p>
-
-      <div className="mt-6 space-y-6">
+      <div className="space-y-2.5 my-1">
         {alertTypes.map((alert) => {
-          // Calculate bar width
-          const barWidth =
-            (alert.value / maxValue) * 100;
-
+          const barWidth = (alert.value / maxValue) * 100;
           return (
             <div key={alert.title}>
-              {/* Alert name and count */}
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-gray-700">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                   {alert.title}
                 </span>
-
-                <span
-                  className={`text-sm font-bold ${alert.textColor}`}
-                >
+                <span className={`text-xs font-bold ${alert.textColor}`}>
                   {alert.value}
                 </span>
               </div>
-
-              {/* Bar background */}
-              <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
-                {/* Actual alert bar */}
+              <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full ${alert.color}`}
-                  style={{
-                    width: `${barWidth}%`,
-                  }}
+                  className={`h-full rounded-full ${alert.color} transition-all`}
+                  style={{ width: `${barWidth}%` }}
                 />
               </div>
             </div>
           );
         })}
-      </div>
-
-      {/* Total alerts */}
-      <div className="border-t border-gray-200 mt-6 pt-4 flex items-center justify-between">
-        <span className="text-sm font-medium text-gray-600">
-          Total Alerts
-        </span>
-
-        <span className="text-lg font-bold text-gray-800">
-          {critical + warning + info}
-        </span>
       </div>
     </div>
   );

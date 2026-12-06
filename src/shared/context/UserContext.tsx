@@ -1,59 +1,60 @@
-
+import { useEffect, createContext, useContext, useState, type ReactNode } from "react";
+import axios from "axios";
 import {
-  createContext,
-  useContext,
-  useState,
-  type ReactNode,
-} from "react";
+  clearTokens,
+  getAccessToken,
+  registerAuthFailureHandler,
+  setTokens,
+} from "../../features/auth/utils/tokenUtils";
+import { logoutUser } from "../../features/auth/services/authService";
 
 // User details returned by the login API
 export interface User {
   id: string;
   role: string;
-
   name: string;
   email: string;
-  phone: string;
-  address: string;
+  phone?: string;
+  address?: string;
   status: string;
-
-  // Zone details (available for zone-related users)
   zoneId?: string;
   zoneName?: string;
-
   meterCount: number;
-  notificationPrefs: string;
+  notificationPrefs?: string;
   joinedOn: string;
-
-  // Not every role has an avatar
   avatarUrl?: string;
 }
 
-// What the Context will provide to other components
 interface UserContextType {
   user: User | null;
   setUser: (user: User | null) => void;
+  loginSession: (user: User, accessToken: string) => void;
+  logout: () => Promise<void>;
 }
 
-// Create Context
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
-// Provider makes user details available throughout the application
-export const UserProvider = ({
-  children,
-}: {
-  children: ReactNode;
-}) => {
+// Deduplicates startup refresh in React StrictMode (prevents double-calling /api/Auth/refresh)
+let startupRefreshPromise: Promise<{
+  accessToken: string;
+  user: User;
+}> | null = null;
+
+// Provider makes user details and auth actions available throughout the application
+export const UserProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUserState] = useState<User | null>(() => {
     const savedUser = localStorage.getItem("user");
-
-    return savedUser ? JSON.parse(savedUser) : null;
+    return savedUser ? (JSON.parse(savedUser) as User) : null;
   });
 
-  // Update React state and LocalStorage together
+  const [isInitializing, setIsInitializing] = useState<boolean>(() => {
+    // If user is in localStorage but accessToken is null (after F5), wait for refresh before rendering pages
+    const savedUser = localStorage.getItem("user");
+    return Boolean(savedUser && !getAccessToken());
+  });
+
   const setUser = (newUser: User | null) => {
     setUserState(newUser);
-
     if (newUser) {
       localStorage.setItem("user", JSON.stringify(newUser));
     } else {
@@ -61,20 +62,80 @@ export const UserProvider = ({
     }
   };
 
+  // Called after successful login: stores user info and keeps accessToken in memory (refreshToken is in HttpOnly cookie)
+  const loginSession = (loggedInUser: User, accessToken: string) => {
+    setTokens(accessToken);
+    setUser(loggedInUser);
+  };
+
+  // Called when user clicks Logout: revokes refresh token on backend and clears local state
+  const logout = async () => {
+    try {
+      await logoutUser();
+    } catch {
+      // Even if network fails, clear local session
+    } finally {
+      clearTokens();
+      setUser(null);
+    }
+  };
+
+  // On app startup (or F5 page refresh): if user exists in localStorage but accessToken in memory is null,
+  // silently call /api/Auth/refresh using the HttpOnly cookie to restore the accessToken.
+  useEffect(() => {
+    registerAuthFailureHandler(() => {
+      setUser(null);
+    });
+
+    if (user && !getAccessToken()) {
+      if (!startupRefreshPromise) {
+        startupRefreshPromise = axios
+          .post<{ accessToken: string; user: User }>(
+            "/api/Auth/refresh",
+            {},
+            { withCredentials: true }
+          )
+          .then((res) => res.data)
+          .finally(() => {
+            startupRefreshPromise = null;
+          });
+      }
+
+      startupRefreshPromise
+        .then((data) => {
+          setTokens(data.accessToken);
+          if (data.user) setUser(data.user);
+        })
+        .catch(() => {
+          clearTokens();
+          setUser(null);
+        })
+        .finally(() => {
+          setIsInitializing(false);
+        });
+    } else {
+      setIsInitializing(false);
+    }
+  }, []);
+
   return (
-    <UserContext.Provider value={{ user, setUser }}>
-      {children}
+    <UserContext.Provider value={{ user, setUser, loginSession, logout }}>
+      {isInitializing ? (
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
+          Restoring session...
+        </div>
+      ) : (
+        children
+      )}
     </UserContext.Provider>
   );
 };
 
-// Custom hook to access user details
+// Custom hook to access user details and auth helpers
 export const useUser = () => {
   const context = useContext(UserContext);
-
   if (!context) {
     throw new Error("useUser must be used inside UserProvider");
   }
-
   return context;
 };

@@ -5,6 +5,7 @@ interface ZoneStatCardProps {
   icon: string;
 }
 
+// Compact KPI card for the top row of the Zone Dashboard
 export const ZoneStatCard = ({
   title,
   value,
@@ -12,26 +13,20 @@ export const ZoneStatCard = ({
   icon,
 }: ZoneStatCardProps) => {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition-shadow">
-      {/* Card title and icon */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-gray-500">
+    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 px-4 py-3 shadow-sm hover:shadow-md transition-shadow">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
           {title}
         </p>
-
-        <span className="text-2xl">
-          {icon}
-        </span>
+        <span className="text-lg leading-none">{icon}</span>
       </div>
 
-      {/* Main value */}
-      <h2 className="text-2xl font-bold text-gray-800 mt-3">
+      <h2 className="text-[22px] leading-tight font-bold text-slate-900 dark:text-slate-100 mt-1.5">
         {value}
       </h2>
 
-      {/* Optional subtitle */}
       {subtitle && (
-        <p className="text-sm text-gray-500 mt-2">
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate">
           {subtitle}
         </p>
       )}

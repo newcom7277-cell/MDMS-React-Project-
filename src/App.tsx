@@ -1,12 +1,15 @@
-// import { useState } from 'react'
-
-// import './App.css'
-import { AppRoutes } from './app/AppRoutes'
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import { AppRoutes } from "./app/AppRoutes";
 
 function App() {
   return (
-    <AppRoutes />
-  )
+    <>
+      <AppRoutes />
+      {/* Global toast notifications for success/error feedback */}
+      <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} />
+    </>
+  );
 }
 
-export default App
+export default App;

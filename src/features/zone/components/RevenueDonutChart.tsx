@@ -1,93 +1,101 @@
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+
 interface RevenueDonutChartProps {
   collectedRevenue: number;
   pendingRevenue: number;
   totalRevenue: number;
 }
 
+// Compact Recharts donut chart showing collected vs pending revenue
 export const RevenueDonutChart = ({
   collectedRevenue,
   pendingRevenue,
   totalRevenue,
 }: RevenueDonutChartProps) => {
-  // Calculate collected revenue percentage
   const collectedPercentage =
-    totalRevenue > 0
-      ? (collectedRevenue / totalRevenue) * 100
-      : 0;
+    totalRevenue > 0 ? (collectedRevenue / totalRevenue) * 100 : 0;
 
-  // Format amount as Indian currency
-  const formatCurrency = (amount: number) => {
-    return amount.toLocaleString("en-IN", {
+  const formatCurrency = (amount: number) =>
+    amount.toLocaleString("en-IN", {
       style: "currency",
       currency: "INR",
       maximumFractionDigits: 0,
     });
-  };
+
+  const data = [
+    { name: "Collected", value: collectedRevenue, color: "#16a34a" },
+    { name: "Pending", value: pendingRevenue, color: "#f59e0b" },
+  ];
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-      <h3 className="text-lg font-semibold text-gray-800">
-        Revenue Collection
-      </h3>
+    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between h-full">
+      <div className="flex items-center justify-between">
+        <h3 className="text-[15px] font-semibold text-slate-800 dark:text-slate-100">
+          Revenue Collection
+        </h3>
+        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          {formatCurrency(totalRevenue)}
+        </span>
+      </div>
 
-      <div className="flex flex-col items-center mt-5">
+      <div className="flex items-center justify-between gap-3 my-1">
         {/* Donut chart */}
-        <div
-          className="relative w-40 h-40 rounded-full"
-          style={{
-            background: `conic-gradient(
-              #16a34a 0% ${collectedPercentage}%,
-              #f59e0b ${collectedPercentage}% 100%
-            )`,
-          }}
-        >
-          {/* Center of donut */}
-          <div className="absolute inset-5 bg-white rounded-full flex flex-col items-center justify-center">
-            <span className="text-2xl font-bold text-gray-800">
-              {collectedPercentage.toFixed(1)}%
-            </span>
+        <div className="relative w-28 h-28 shrink-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={34}
+                outerRadius={48}
+                paddingAngle={2}
+                strokeWidth={0}
+              >
+                {data.map((entry) => (
+                  <Cell key={entry.name} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip
+                formatter={(value) => formatCurrency(Number(value))}
+                contentStyle={{
+                  fontSize: "12px",
+                  borderRadius: "8px",
+                  border: "1px solid #e2e8f0",
+                }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
 
-            <span className="text-xs text-gray-500">
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {collectedPercentage.toFixed(0)}%
+            </span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">
               Collected
             </span>
           </div>
         </div>
 
-        {/* Revenue details */}
-        <div className="w-full mt-6 space-y-3">
+        {/* Revenue breakdown */}
+        <div className="flex-1 space-y-2 text-xs">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-green-600" />
-              <span className="text-sm text-gray-600">
-                Collected
-              </span>
-            </div>
-
-            <span className="text-sm font-semibold text-gray-800">
+            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span className="w-2.5 h-2.5 rounded-full bg-green-600" />
+              Collected
+            </span>
+            <span className="font-semibold text-slate-900 dark:text-slate-100">
               {formatCurrency(collectedRevenue)}
             </span>
           </div>
 
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-amber-500" />
-              <span className="text-sm text-gray-600">
-                Pending
-              </span>
-            </div>
-
-            <span className="text-sm font-semibold text-gray-800">
+            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+              Pending
+            </span>
+            <span className="font-semibold text-slate-900 dark:text-slate-100">
               {formatCurrency(pendingRevenue)}
-            </span>
-          </div>
-
-          <div className="border-t border-gray-200 pt-3 flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-600">
-              Total Billed
-            </span>
-
-            <span className="text-sm font-bold text-gray-800">
-              {formatCurrency(totalRevenue)}
             </span>
           </div>
         </div>
