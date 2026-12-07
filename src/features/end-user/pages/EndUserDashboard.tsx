@@ -177,7 +177,7 @@ export default function EndUserDashboard() {
         </div>
 
         <Link
-          to="/user/notifications"
+          to="/alerts"
           className="inline-flex items-center gap-2 self-start sm:self-auto rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
         >
           <Bell className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -543,7 +543,7 @@ export default function EndUserDashboard() {
               Recent Alerts
             </h2>
             <Link
-              to="/user/notifications"
+              to="/alerts"
               className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
               View All Alerts →

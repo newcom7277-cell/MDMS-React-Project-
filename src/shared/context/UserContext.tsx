@@ -3,6 +3,7 @@ import axios from "axios";
 import {
   clearTokens,
   getAccessToken,
+  getRefreshToken,
   registerAuthFailureHandler,
   setTokens,
 } from "../../features/auth/utils/tokenUtils";
@@ -37,6 +38,7 @@ const UserContext = createContext<UserContextType | undefined>(undefined);
 // Deduplicates startup refresh in React StrictMode (prevents double-calling /api/Auth/refresh)
 let startupRefreshPromise: Promise<{
   accessToken: string;
+  refreshToken?: string;
   user: User;
 }> | null = null;
 
@@ -88,11 +90,19 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
     });
 
     if (user && !getAccessToken()) {
+      const rt = getRefreshToken();
+      if (!rt) {
+        clearTokens();
+        setUser(null);
+        setIsInitializing(false);
+        return;
+      }
+
       if (!startupRefreshPromise) {
         startupRefreshPromise = axios
-          .post<{ accessToken: string; user: User }>(
+          .post<{ accessToken: string; refreshToken?: string; user: User }>(
             "/api/Auth/refresh",
-            {},
+            { refreshToken: rt },
             { withCredentials: true }
           )
           .then((res) => res.data)
@@ -103,7 +113,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
       startupRefreshPromise
         .then((data) => {
-          setTokens(data.accessToken);
+          setTokens(data.accessToken, data.refreshToken);
           if (data.user) setUser(data.user);
         })
         .catch(() => {

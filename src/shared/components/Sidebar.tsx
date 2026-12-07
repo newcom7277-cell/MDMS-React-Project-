@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   Bell,
   Building2,
@@ -18,6 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useUser } from "../context/UserContext";
+import { useLanguage } from "../context/LanguageContext";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -34,34 +36,39 @@ interface NavItem {
 // and collapsible drawer on mobile.
 export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
   const { user } = useUser();
+  const { t } = useLanguage();
   const role = user?.role?.toLowerCase() ?? "end_user";
 
   const endUserNav: NavItem[] = [
-    { label: "Dashboard", to: "/end-user", icon: <LayoutDashboard className="w-4 h-4" /> },
-    { label: "My Meters", to: "/end-user/meters", icon: <Gauge className="w-4 h-4" /> },
-    { label: "Consumption", to: "/end-user/consumption", icon: <Activity className="w-4 h-4" /> },
-    { label: "My Bills", to: "/end-user/bills", icon: <Receipt className="w-4 h-4" /> },
-    { label: "My Payments", to: "/end-user/payments", icon: <CreditCard className="w-4 h-4" /> },
-    { label: "Notifications", to: "/end-user/notifications", icon: <Bell className="w-4 h-4" /> },
-    { label: "Profile & Security", to: "/end-user/profile", icon: <UserCircle className="w-4 h-4" /> },
+    { label: t("nav.dashboard"), to: "/end-user", icon: <LayoutDashboard className="w-4 h-4" /> },
+    { label: t("nav.myMeters"), to: "/end-user/meters", icon: <Gauge className="w-4 h-4" /> },
+    { label: t("nav.consumption"), to: "/end-user/consumption", icon: <Activity className="w-4 h-4" /> },
+    { label: t("nav.myBills"), to: "/end-user/bills", icon: <Receipt className="w-4 h-4" /> },
+    { label: t("nav.myPayments"), to: "/end-user/payments", icon: <CreditCard className="w-4 h-4" /> },
+    { label: t("nav.notifications"), to: "/end-user/notifications", icon: <Bell className="w-4 h-4" /> },
+    { label: t("nav.alerts"), to: "/alerts", icon: <AlertTriangle className="w-4 h-4" /> },
+    { label: t("nav.profileSecurity"), to: "/end-user/profile", icon: <UserCircle className="w-4 h-4" /> },
   ];
 
   const zoneAdminNav: NavItem[] = [
-    { label: "Zone Dashboard", to: "/zone-dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
-    { label: "Meters", to: "/zone-admin/meters", icon: <Gauge className="w-4 h-4" /> },
-    { label: "Customers", to: "/zone/customer", icon: <Users className="w-4 h-4" /> },
-    { label: "Reports & CSV", to: "/zone/reports", icon: <FileSpreadsheet className="w-4 h-4" /> },
-    { label: "Profile & Security", to: "/end-user/profile", icon: <UserCircle className="w-4 h-4" /> },
+    { label: t("nav.zoneDashboard"), to: "/zone-dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
+    { label: t("nav.meters"), to: "/zone-admin/meters", icon: <Gauge className="w-4 h-4" /> },
+    { label: t("nav.customers"), to: "/zone/customer", icon: <Users className="w-4 h-4" /> },
+    { label: t("nav.alerts"), to: "/alerts", icon: <AlertTriangle className="w-4 h-4" /> },
+    { label: t("nav.reportsCsv"), to: "/zone/reports", icon: <FileSpreadsheet className="w-4 h-4" /> },
+    { label: t("nav.zoneSettings"), to: "/zone/settings", icon: <Settings className="w-4 h-4" /> },
+    { label: t("nav.profileSecurity"), to: "/end-user/profile", icon: <UserCircle className="w-4 h-4" /> },
   ];
 
   const enterpriseNav: NavItem[] = [
-    { label: "Enterprise Overview", to: "/enterprise", icon: <LayoutDashboard className="w-4 h-4" /> },
-    { label: "Zones & Map", to: "/enterprise/zones", icon: <MapPin className="w-4 h-4" /> },
-    { label: "Users & Roles", to: "/enterprise/users", icon: <Users className="w-4 h-4" /> },
-    { label: "Audit Logs", to: "/enterprise/audit-logs", icon: <ShieldCheck className="w-4 h-4" /> },
-    { label: "Enterprise Settings", to: "/enterprise/settings", icon: <Settings className="w-4 h-4" /> },
-    { label: "Reports", to: "/zone/reports", icon: <BarChart3 className="w-4 h-4" /> },
-    { label: "Profile & Security", to: "/end-user/profile", icon: <UserCircle className="w-4 h-4" /> },
+    { label: t("nav.enterpriseOverview"), to: "/enterprise", icon: <LayoutDashboard className="w-4 h-4" /> },
+    { label: t("nav.zonesMap"), to: "/enterprise/zones", icon: <MapPin className="w-4 h-4" /> },
+    { label: t("nav.usersRoles"), to: "/enterprise/users", icon: <Users className="w-4 h-4" /> },
+    { label: t("nav.alerts"), to: "/alerts", icon: <AlertTriangle className="w-4 h-4" /> },
+    { label: t("nav.auditLogs"), to: "/enterprise/audit-logs", icon: <ShieldCheck className="w-4 h-4" /> },
+    { label: t("nav.enterpriseSettings"), to: "/enterprise/settings", icon: <Settings className="w-4 h-4" /> },
+    { label: t("nav.reports"), to: "/zone/reports", icon: <BarChart3 className="w-4 h-4" /> },
+    { label: t("nav.profileSecurity"), to: "/end-user/profile", icon: <UserCircle className="w-4 h-4" /> },
   ];
 
   const navItems =
@@ -79,23 +86,23 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       : "Customer Portal";
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-slate-900 text-slate-100 select-none">
+    <div className="flex flex-col h-full bg-white text-slate-800 border-r border-slate-200 dark:bg-zinc-950 dark:text-zinc-100 dark:border-zinc-800 select-none">
       {/* Brand header */}
-      <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+      <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
             <Zap className="w-4 h-4" />
           </div>
           <div>
-            <span className="font-bold text-sm tracking-wide text-white block leading-none">
+            <span className="font-bold text-sm tracking-wide text-slate-900 dark:text-white block leading-none">
               MDMS
             </span>
-            <span className="text-[11px] text-slate-400">Smart Grid Portal</span>
+            <span className="text-[11px] text-slate-500 dark:text-zinc-400">Smart Grid Portal</span>
           </div>
         </div>
         <button
           onClick={onClose}
-          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+          className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800"
           aria-label="Close menu"
         >
           <X className="w-5 h-5" />
@@ -103,9 +110,9 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
       </div>
 
       {/* Role indicator */}
-      <div className="px-4 py-3 border-b border-slate-800/80">
-        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-800/70 text-xs text-slate-300">
-          <Building2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+      <div className="px-4 py-3 border-b border-slate-200 dark:border-zinc-800">
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-zinc-900 text-xs text-slate-700 dark:text-zinc-300">
+          <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
           <span className="truncate font-medium">{roleLabel}</span>
         </div>
       </div>
