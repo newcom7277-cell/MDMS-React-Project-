@@ -1,5 +1,7 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import { Login } from "../features/auth/pages/Login";
+import { ForgotPassword } from "../features/auth/pages/ForgotPassword";
+import { ResetPassword } from "../features/auth/pages/ResetPassword";
 import { ProtectedRoute } from "../features/auth/components/ProtectedRoute";
 import { DashboardLayout } from "../shared/components/DashboardLayout";
 
@@ -11,12 +13,15 @@ import { MyBills } from "../features/end-user/pages/MyBills";
 import MyPayments from "../features/end-user/pages/MyPayments";
 import Notifications from "../features/end-user/pages/Notifications";
 import { MyProfile } from "../features/end-user/pages/MyProfile";
+import { AlertsPage } from "../features/alerts/AlertsPage";
+import { NotFoundPage } from "../shared/pages/NotFoundPage";
 
 // Zone Admin pages
 import { ZoneDashboard } from "../features/zone/pages/ZoneDashboard";
 import { MyMeters } from "../features/zone/pages/MyMeters";
 import Customer from "../features/zone/pages/Customer";
 import ZoneReports from "../features/zone/pages/ZoneReports";
+import { ZoneSettingsPage } from "../features/zone/pages/ZoneSettingsPage";
 
 // Enterprise pages
 import EnterpriseDashboard from "../features/enterprise/pages/EnterpriseDashboard";
@@ -29,9 +34,12 @@ import EnterpriseSettingsPage from "../features/enterprise/pages/EnterpriseSetti
 export const AppRoutes = () => {
   return (
     <Routes>
-      {/* Public Login routes */}
+      {/* Public Auth routes */}
       <Route path="/" element={<Login />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
 
       {/* End-User routes */}
       <Route
@@ -104,6 +112,26 @@ export const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/alerts"
+        element={
+          <ProtectedRoute>
+            <DashboardLayout title="Alerts">
+              <AlertsPage />
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/end-user/alerts"
+        element={
+          <ProtectedRoute>
+            <DashboardLayout title="Alerts">
+              <AlertsPage />
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
 
       {/* Zone Admin routes */}
       <Route
@@ -142,6 +170,16 @@ export const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["zone_admin", "enterprise"]}>
             <DashboardLayout title="Reports & CSV">
               <ZoneReports />
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/zone/settings"
+        element={
+          <ProtectedRoute allowedRoles={["zone_admin", "enterprise"]}>
+            <DashboardLayout title="Zone Settings">
+              <ZoneSettingsPage />
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -199,8 +237,8 @@ export const AppRoutes = () => {
         }
       />
 
-      {/* Unknown URL redirects to Login */}
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      {/* 404 Not Found for unknown URLs */}
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 };

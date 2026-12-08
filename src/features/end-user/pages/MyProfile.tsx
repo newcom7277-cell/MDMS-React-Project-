@@ -16,6 +16,7 @@ export const MyProfile = () => {
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
     http
@@ -63,11 +64,16 @@ export const MyProfile = () => {
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast.error("New password and confirm password do not match");
+      return;
+    }
     try {
       await changePassword({ currentPassword, newPassword });
       toast.success("Password changed successfully");
       setCurrentPassword("");
       setNewPassword("");
+      setConfirmPassword("");
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
@@ -160,6 +166,19 @@ export const MyProfile = () => {
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            required
+            minLength={5}
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Confirm New Password
+          </label>
+          <input
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
             required
             minLength={5}

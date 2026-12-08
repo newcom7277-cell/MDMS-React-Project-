@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Plus, X } from "lucide-react";
 import { toast } from "react-toastify";
 
 import { useUser } from "../../../shared/context/UserContext";
@@ -19,6 +20,18 @@ export const MyMeters = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "deactivated">("all");
   const [busyMeterId, setBusyMeterId] = useState<string | null>(null);
+
+  // Add Meter modal state
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [meterForm, setMeterForm] = useState({
+    id: "",
+    ownerId: "",
+    tariffId: "TRF-RES",
+    address: "",
+    isPrimary: false,
+    lastReading: "0",
+  });
 
   // Fetch meters when the page loads
   useEffect(() => {
@@ -124,6 +137,42 @@ export const MyMeters = () => {
     });
   }, [meters, searchQuery, statusFilter]);
 
+  const handleAddMeter = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!meterForm.ownerId.trim() || !user?.zoneId) {
+      toast.error("Customer ID (Owner ID) and Zone ID are required.");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      await http.post("/Meters", {
+        id: meterForm.id.trim() || undefined,
+        ownerId: meterForm.ownerId.trim(),
+        zoneId: user.zoneId,
+        tariffId: meterForm.tariffId || "TRF-RES",
+        address: meterForm.address.trim() || undefined,
+        isPrimary: meterForm.isPrimary,
+        lastReading: Number(meterForm.lastReading) || 0,
+      });
+      toast.success("Meter registered successfully!");
+      setMeterForm({
+        id: "",
+        ownerId: "",
+        tariffId: "TRF-RES",
+        address: "",
+        isPrimary: false,
+        lastReading: "0",
+      });
+      setShowAddModal(false);
+      const data = await getZoneMeters(user.zoneId);
+      setMeters(data);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to register meter.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-6">
@@ -162,9 +211,19 @@ export const MyMeters = () => {
             Manage meter status, inspect assignments, or remove meters in your zone.
           </p>
         </div>
-        <span className="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-          Zone: {user?.zoneId}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="inline-flex w-fit items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+            Zone: {user?.zoneId}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Add Meter
+          </button>
+        </div>
       </div>
 
       {/* KPI Summary Cards */}
@@ -307,6 +366,112 @@ export const MyMeters = () => {
           </div>
         )}
       </div>
+
+      {/* Add Meter Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-slate-900">Register New Meter</h2>
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddMeter} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Meter ID (optional, auto-generated if blank)
+                </label>
+                <input
+                  type="text"
+                  value={meterForm.id}
+                  onChange={(e) => setMeterForm({ ...meterForm, id: e.target.value })}
+                  placeholder="e.g. MTR-1005"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Customer / Owner ID *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={meterForm.ownerId}
+                  onChange={(e) => setMeterForm({ ...meterForm, ownerId: e.target.value })}
+                  placeholder="e.g. USR-1001"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Tariff</label>
+                  <select
+                    value={meterForm.tariffId}
+                    onChange={(e) => setMeterForm({ ...meterForm, tariffId: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+                  >
+                    <option value="TRF-RES">Residential (TRF-RES)</option>
+                    <option value="TRF-COM">Commercial (TRF-COM)</option>
+                    <option value="TRF-IND">Industrial (TRF-IND)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Initial Reading (kWh)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={meterForm.lastReading}
+                    onChange={(e) => setMeterForm({ ...meterForm, lastReading: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Address</label>
+                <input
+                  type="text"
+                  value={meterForm.address}
+                  onChange={(e) => setMeterForm({ ...meterForm, address: e.target.value })}
+                  placeholder="Installation address"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+                />
+              </div>
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={meterForm.isPrimary}
+                  onChange={(e) => setMeterForm({ ...meterForm, isPrimary: e.target.checked })}
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                Set as Primary Meter for this customer
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {submitting ? "Registering..." : "Register Meter"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CheckCheck, LogOut, Menu } from "lucide-react";
+import { Bell, CheckCheck, Languages, LogOut, Menu, Moon, Sun } from "lucide-react";
 import { toast } from "react-toastify";
 import { useUser } from "../context/UserContext";
+import { useTheme } from "../context/ThemeContext";
+import { useLanguage } from "../context/LanguageContext";
 import http from "../../features/auth/services/http";
 
 interface HeaderProps {
@@ -21,6 +23,8 @@ interface NotificationItem {
 // Top header bar with mobile hamburger button, page title, live unread notification bell, and logout
 export const Header = ({ title, onMenuClick }: HeaderProps) => {
   const { user, logout } = useUser();
+  const { theme, toggleTheme } = useTheme();
+  const { language, toggleLanguage, t } = useLanguage();
   const navigate = useNavigate();
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -72,7 +76,36 @@ export const Header = ({ title, onMenuClick }: HeaderProps) => {
         <h1 className="text-lg font-semibold text-slate-900 truncate">{title}</h1>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
+        {/* Language Toggle (English / Hindi) */}
+        <button
+          onClick={toggleLanguage}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+          title="Switch Language (English / Hindi)"
+        >
+          <Languages className="w-4 h-4 text-indigo-600" />
+          <span>{language === "en" ? "EN" : "हिं"}</span>
+        </button>
+
+        {/* Theme Toggle (White / Black) */}
+        <button
+          onClick={toggleTheme}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+          title="Toggle Theme (White / Black)"
+        >
+          {theme === "dark" ? (
+            <>
+              <Sun className="w-4 h-4 text-amber-500" />
+              <span className="hidden sm:inline">{t("common.whiteTheme")}</span>
+            </>
+          ) : (
+            <>
+              <Moon className="w-4 h-4 text-slate-600" />
+              <span className="hidden sm:inline">{t("common.blackTheme")}</span>
+            </>
+          )}
+        </button>
+
         {/* Notification Bell */}
         <div className="relative">
           <button
