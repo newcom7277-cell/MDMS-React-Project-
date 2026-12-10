@@ -37,6 +37,7 @@ export default function EndUserDashboard() {
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [lastSynced, setLastSynced] = useState<string>("");
 
   // Modal states for interactive inspection
   const [showMeterModal, setShowMeterModal] = useState(false);
@@ -45,22 +46,26 @@ export default function EndUserDashboard() {
   const [selectedAlert, setSelectedAlert] =
     useState<DashboardResponse["recentAlerts"][number] | null>(null);
 
-  const loadDashboard = async () => {
+  const loadDashboard = async (silent = false) => {
     if (!user?.id) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError("");
     try {
       const res = await getEndUserDashboard(user.id);
       setData(res);
+      setLastSynced(new Date().toLocaleTimeString());
     } catch {
-      setError("Failed to load your dashboard data.");
+      if (!silent) setError("Failed to load your dashboard data.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadDashboard();
+    // Auto-poll every 10 seconds for live readings and alerts
+    const timer = setInterval(() => loadDashboard(true), 10000);
+    return () => clearInterval(timer);
   }, [user?.id]);
 
   // Download bill PDF from backend
@@ -173,6 +178,7 @@ export default function EndUserDashboard() {
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Monitor your smart meters, electricity usage, bills, and recent alerts.
+            {lastSynced && <span className="ml-2 text-xs text-emerald-600 dark:text-emerald-400">• Live synced {lastSynced}</span>}
           </p>
         </div>
 
@@ -278,124 +284,8 @@ export default function EndUserDashboard() {
 
       {/* Meter Overview + Consumption Analytics */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Primary Meter Overview Card (Clickable) */}
-        <div
-          onClick={() => data.primaryMeter && setShowMeterModal(true)}
-          className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Zap className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                Primary Meter
-              </h2>
-              {data.primaryMeter?.status && (
-                <span
-                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${data.primaryMeter.status.toLowerCase() === "active"
-                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
-                    : "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400"
-                    }`}
-                >
-                  {data.primaryMeter.status}
-                </span>
-              )}
-            </div>
-
-            {data.primaryMeter ? (
-              <div className="mt-4 space-y-3 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Meter ID</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">
-                    {data.primaryMeter.id}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Latest Reading</span>
-                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                    {data.primaryMeter.lastReading.toLocaleString()} kWh
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Tariff</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
-                    {data.primaryMeter.tariffCategory}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 dark:text-slate-400">Last Reading Date</span>
-                  <span className="text-slate-700 dark:text-slate-300">
-                    {formatDate(data.primaryMeter.lastReadingAt)}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-4">
-                No primary meter assigned.
-              </p>
-            )}
-          </div>
-
-          <p className="text-xs text-indigo-600 dark:text-indigo-400 font-medium mt-4">
-            Click card to view meter details →
-          </p>
-        </div>
-
-        {/* Consumption Analytics */}
-        <div className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Electricity Consumption Analytics
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Current vs previous period (kWh)
-              </p>
-            </div>
-
-            {data.consumptionGraph && (
-              <div className="flex flex-wrap gap-3 text-xs">
-                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  Total: <strong>{data.consumptionGraph.total} kWh</strong>
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  Avg: <strong>{data.consumptionGraph.average.toFixed(1)} kWh</strong>
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  Max: <strong>{data.consumptionGraph.max} kWh</strong>
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  Min: <strong>{data.consumptionGraph.min} kWh</strong>
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="h-60 w-full">
-            {chartData.length === 0 ? (
-              <div className="h-full flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
-                No consumption data available.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" opacity={0.5} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    formatter={(value) => [`${Number(value).toLocaleString()} kWh`, ""]}
-                    contentStyle={{ fontSize: "12px", borderRadius: "8px" }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: "12px" }} />
-                  <Line type="monotone" dataKey="Current" stroke="#4f46e5" strokeWidth={2.5} dot={{ r: 3 }} />
-                  <Line type="monotone" dataKey="Previous" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 4" dot={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
         {/* Bill Payment Breakdown Pie Chart */}
-        <div className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm flex flex-col justify-between">
+        <div className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm flex flex-col justify-between">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Bill Payment Breakdown
@@ -455,6 +345,122 @@ export default function EndUserDashboard() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Consumption Analytics */}
+        <div className="lg:col-span-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Electricity Consumption Analytics
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Current vs previous period (kWh)
+              </p>
+            </div>
+
+            {data.consumptionGraph && (
+              <div className="flex flex-wrap gap-3 text-xs">
+                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  Total: <strong>{data.consumptionGraph.total} kWh</strong>
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  Avg: <strong>{data.consumptionGraph.average.toFixed(1)} kWh</strong>
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  Max: <strong>{data.consumptionGraph.max} kWh</strong>
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  Min: <strong>{data.consumptionGraph.min} kWh</strong>
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="h-60 w-full">
+            {chartData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
+                No consumption data available.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" opacity={0.5} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: "#64748b" }} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    formatter={(value) => [`${Number(value).toLocaleString()} kWh`, ""]}
+                    contentStyle={{ fontSize: "12px", borderRadius: "8px" }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: "12px" }} />
+                  <Line type="monotone" dataKey="Current" stroke="#4f46e5" strokeWidth={2.5} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="Previous" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 4" dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </div>
+
+        {/* Primary Meter Overview Card (Clickable) */}
+        <div
+          onClick={() => data.primaryMeter && setShowMeterModal(true)}
+          className="lg:col-span-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col justify-between"
+        >
+          <div>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Zap className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                Primary Meter
+              </h2>
+              {data.primaryMeter?.status && (
+                <span
+                  className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${data.primaryMeter.status.toLowerCase() === "active"
+                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
+                    : "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400"
+                    }`}
+                >
+                  {data.primaryMeter.status}
+                </span>
+              )}
+            </div>
+
+            {data.primaryMeter ? (
+              <div className="mt-4 space-y-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Meter ID</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    {data.primaryMeter.id}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Latest Reading</span>
+                  <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    {data.primaryMeter.lastReading.toLocaleString()} kWh
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Tariff</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                    {data.primaryMeter.tariffCategory}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Last Reading Date</span>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {formatDate(data.primaryMeter.lastReadingAt)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-4">
+                No primary meter assigned.
+              </p>
+            )}
+          </div>
+
+          <p className="text-xs text-indigo-600 dark:text-indigo-400 font-medium mt-4">
+            Click card to view meter details →
+          </p>
         </div>
       </div>
 

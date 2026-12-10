@@ -1,6 +1,7 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
 import {
   getAccessToken,
+  getRefreshToken,
   setTokens,
   triggerAuthFailure,
 } from "../utils/tokenUtils";
@@ -93,15 +94,30 @@ http.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      // Call the backend refresh endpoint directly using axios with HttpOnly cookie
-      const refreshResponse = await axios.post<{ accessToken: string }>(
+      // Call the backend refresh endpoint directly using axios with HttpOnly cookie.
+      // Include a stored refresh token only when the API also returned one to the browser.
+      const storedRefreshToken = getRefreshToken();
+      const refreshResponse = await axios.post<{
+        accessToken?: string;
+        AccessToken?: string;
+        refreshToken?: string;
+        RefreshToken?: string;
+      }>(
         "/api/Auth/refresh",
-        {},
+        storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
         { withCredentials: true }
       );
 
-      const { accessToken: newAccess } = refreshResponse.data;
-      setTokens(newAccess);
+      const newAccess =
+        refreshResponse.data.accessToken ?? refreshResponse.data.AccessToken;
+      const newRefresh =
+        refreshResponse.data.refreshToken ?? refreshResponse.data.RefreshToken;
+
+      if (!newAccess) {
+        throw new Error("Refresh response did not include an access token");
+      }
+
+      setTokens(newAccess, newRefresh);
 
       // Resume all queued requests with the new access token
       processQueue(null, newAccess);

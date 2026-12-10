@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
+import http from "../../auth/services/http";
 import { getEnterpriseDashboard } from "../services/enterpriseDashboardService";
 import type { EnterpriseDashboard as EnterpriseDashboardType } from "../types/enterpriseDashboardTypes";
 import ZonePerformanceChart from "../services/ZonePerformanceChart";
@@ -9,23 +11,63 @@ const EnterpriseDashboard = () => {
   const [dashboard, setDashboard] = useState<EnterpriseDashboardType | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [lastSynced, setLastSynced] = useState("");
+  const [billingMonth, setBillingMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [generating, setGenerating] = useState(false);
+  const [genSummary, setGenSummary] = useState<{
+    billingMonth: string;
+    totalEligibleMeters: number;
+    createdCount: number;
+    skippedCount: number;
+    overdueUpdated: number;
+    totalBilledAmount: number;
+    zoneSummaries: Array<{
+      zoneId: string;
+      zoneName: string;
+      billsCreated: number;
+      totalAmount: number;
+    }>;
+  } | null>(null);
+
+  const handleGenerateBills = async () => {
+    if (!billingMonth) return;
+    setGenerating(true);
+    try {
+      const res = await http.post<{ message: string; summary: typeof genSummary }>(
+        `/Bills/generate?billingMonth=${billingMonth}`
+      );
+      setGenSummary(res.data.summary);
+      toast.success(res.data.message);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to generate monthly bills.");
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchDashboard = async () => {
+    const fetchDashboard = async (silent = false) => {
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         setError("");
         const data = await getEnterpriseDashboard();
         setDashboard(data);
+        setLastSynced(new Date().toLocaleTimeString());
       } catch (err) {
         console.error("Enterprise dashboard error:", err);
-        setError("Failed to load enterprise dashboard.");
+        if (!silent) setError("Failed to load enterprise dashboard.");
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     };
 
     fetchDashboard();
+    // Auto-poll every 10 seconds for live readings and alerts
+    const timer = setInterval(() => fetchDashboard(true), 10000);
+    return () => clearInterval(timer);
   }, []);
 
   if (loading) {
@@ -69,15 +111,49 @@ const EnterpriseDashboard = () => {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Compact Heading */}
-      <div className="flex flex-wrap items-baseline justify-between gap-2 shrink-0">
-        <h1 className="text-[22px] leading-tight font-bold text-slate-900 dark:text-slate-100">
-          Enterprise Dashboard
-        </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Overview of all zones, meters, consumption, and revenue
-        </p>
+      {/* Compact Heading + Monthly Bill Generation */}
+      <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div>
+          <h1 className="text-[22px] leading-tight font-bold text-slate-900 dark:text-slate-100">
+            Enterprise Dashboard
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Overview of all zones, meters, consumption, and revenue
+            {lastSynced && <span className="ml-2 text-emerald-600 dark:text-emerald-400">• Synced {lastSynced}</span>}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="month"
+            value={billingMonth}
+            onChange={(e) => setBillingMonth(e.target.value)}
+            className="px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+          />
+          <button
+            type="button"
+            disabled={generating}
+            onClick={handleGenerateBills}
+            className="px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+          >
+            {generating ? "Generating..." : "Generate Monthly Bills"}
+          </button>
+        </div>
       </div>
+
+      {genSummary && (
+        <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/40 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>
+            <strong>{genSummary.billingMonth}</strong>: Eligible <b>{genSummary.totalEligibleMeters}</b> • Created{" "}
+            <b className="text-emerald-600">{genSummary.createdCount}</b> • Skipped{" "}
+            <b>{genSummary.skippedCount}</b> • Total Billed{" "}
+            <b>₹{genSummary.totalBilledAmount.toLocaleString("en-IN")}</b>
+          </span>
+          <button type="button" onClick={() => setGenSummary(null)} className="text-slate-500 hover:underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* 7 Compact KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2.5 shrink-0">

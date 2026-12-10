@@ -35,12 +35,17 @@ interface UserContextType {
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
-// Deduplicates startup refresh in React StrictMode (prevents double-calling /api/Auth/refresh)
-let startupRefreshPromise: Promise<{
-  accessToken: string;
+type RefreshSessionResponse = {
+  accessToken?: string;
+  AccessToken?: string;
   refreshToken?: string;
-  user: User;
-}> | null = null;
+  RefreshToken?: string;
+  user?: User;
+  User?: User;
+};
+
+// Deduplicates startup refresh in React StrictMode (prevents double-calling /api/Auth/refresh)
+let startupRefreshPromise: Promise<RefreshSessionResponse> | null = null;
 
 // Provider makes user details and auth actions available throughout the application
 export const UserProvider = ({ children }: { children: ReactNode }) => {
@@ -91,18 +96,13 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
     if (user && !getAccessToken()) {
       const rt = getRefreshToken();
-      if (!rt) {
-        clearTokens();
-        setUser(null);
-        setIsInitializing(false);
-        return;
-      }
 
       if (!startupRefreshPromise) {
+        // Cookie is the primary refresh credential. Body token is optional.
         startupRefreshPromise = axios
-          .post<{ accessToken: string; refreshToken?: string; user: User }>(
+          .post<RefreshSessionResponse>(
             "/api/Auth/refresh",
-            { refreshToken: rt },
+            rt ? { refreshToken: rt } : {},
             { withCredentials: true }
           )
           .then((res) => res.data)
@@ -113,8 +113,16 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
       startupRefreshPromise
         .then((data) => {
-          setTokens(data.accessToken, data.refreshToken);
-          if (data.user) setUser(data.user);
+          const accessToken = data.accessToken ?? data.AccessToken;
+          const refreshToken = data.refreshToken ?? data.RefreshToken;
+          const refreshedUser = data.user ?? data.User;
+
+          if (!accessToken) {
+            throw new Error("Refresh response did not include an access token");
+          }
+
+          setTokens(accessToken, refreshToken);
+          if (refreshedUser) setUser(refreshedUser);
         })
         .catch(() => {
           clearTokens();

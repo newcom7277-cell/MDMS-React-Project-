@@ -10,6 +10,7 @@ import EndUserDashboard from "../features/end-user/pages/EndUserDashboard";
 import { Meters } from "../features/end-user/pages/Meters";
 import Consumption from "../features/end-user/pages/Consumption";
 import { MyBills } from "../features/end-user/pages/MyBills";
+import { PayBill } from "../features/end-user/pages/PayBill";
 import MyPayments from "../features/end-user/pages/MyPayments";
 import Notifications from "../features/end-user/pages/Notifications";
 import { MyProfile } from "../features/end-user/pages/MyProfile";
@@ -27,6 +28,7 @@ import { ZoneSettingsPage } from "../features/zone/pages/ZoneSettingsPage";
 import EnterpriseDashboard from "../features/enterprise/pages/EnterpriseDashboard";
 import EnterpriseZonesMap from "../features/enterprise/pages/EnterpriseZonesMap";
 import EnterpriseUsers from "../features/enterprise/pages/EnterpriseUsers";
+import EnterpriseBilling from "../features/enterprise/pages/EnterpriseBilling";
 import AuditLogsPage from "../features/enterprise/pages/AuditLogsPage";
 import EnterpriseSettingsPage from "../features/enterprise/pages/EnterpriseSettingsPage";
 
@@ -78,6 +80,16 @@ export const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["end_user", "zone_admin", "enterprise"]}>
             <DashboardLayout title="My Bills">
               <MyBills />
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/user/pay/:billId"
+        element={
+          <ProtectedRoute allowedRoles={["end_user", "zone_admin", "enterprise"]}>
+            <DashboardLayout title="Pay Bill">
+              <PayBill />
             </DashboardLayout>
           </ProtectedRoute>
         }
@@ -212,6 +224,16 @@ export const AppRoutes = () => {
           <ProtectedRoute allowedRoles={["enterprise"]}>
             <DashboardLayout title="Users & Roles">
               <EnterpriseUsers />
+            </DashboardLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/enterprise/billing"
+        element={
+          <ProtectedRoute allowedRoles={["enterprise"]}>
+            <DashboardLayout title="Generate Bills">
+              <EnterpriseBilling />
             </DashboardLayout>
           </ProtectedRoute>
         }

@@ -62,6 +62,7 @@ export const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
 
   const enterpriseNav: NavItem[] = [
     { label: t("nav.enterpriseOverview"), to: "/enterprise", icon: <LayoutDashboard className="w-4 h-4" /> },
+    { label: "Generate Bills", to: "/enterprise/billing", icon: <Receipt className="w-4 h-4" /> },
     { label: t("nav.zonesMap"), to: "/enterprise/zones", icon: <MapPin className="w-4 h-4" /> },
     { label: t("nav.usersRoles"), to: "/enterprise/users", icon: <Users className="w-4 h-4" /> },
     { label: t("nav.alerts"), to: "/alerts", icon: <AlertTriangle className="w-4 h-4" /> },

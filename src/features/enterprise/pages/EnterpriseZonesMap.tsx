@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import { ExternalLink, MapPin, Plus, X } from "lucide-react";
 import { toast } from "react-toastify";
 import http from "../../auth/services/http";
@@ -25,11 +27,37 @@ export default function EnterpriseZonesMap() {
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedZone, setSelectedZone] = useState<ZoneMapItem | null>(null);
+  const [zoneCustomers, setZoneCustomers] = useState<
+    Array<{ id: string; name: string; email: string; phone?: string; status: string }>
+  >([]);
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+
+  const handleSelectZone = async (z: ZoneMapItem) => {
+    setSelectedZone(z);
+    setLoadingCustomers(true);
+    try {
+      const res = await http.get<{ items?: any[] } | any[]>("/Users", {
+        params: { zoneId: z.id, role: "end_user" },
+      });
+      const list = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
+      setZoneCustomers(list);
+    } catch {
+      toast.error("Failed to load customers for this zone.");
+      setZoneCustomers([]);
+    } finally {
+      setLoadingCustomers(false);
+    }
+  };
   const [zoneForm, setZoneForm] = useState({
     name: "",
     location: "",
     pincode: "",
     description: "",
+    latitude: "",
+    longitude: "",
     adminName: "",
     adminEmail: "",
     adminPhone: "",
@@ -51,6 +79,66 @@ export default function EnterpriseZonesMap() {
     loadZones();
   }, []);
 
+  // Initialize and update Leaflet map whenever zones change
+  useEffect(() => {
+    if (loading || !mapContainerRef.current) return;
+
+    if (!mapInstanceRef.current) {
+      mapInstanceRef.current = L.map(mapContainerRef.current).setView([12.9141, 74.856], 10);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+      }).addTo(mapInstanceRef.current);
+    }
+
+    const map = mapInstanceRef.current;
+
+    // Clear existing circle markers before re-rendering
+    map.eachLayer((layer) => {
+      if (layer instanceof L.CircleMarker) {
+        map.removeLayer(layer);
+      }
+    });
+
+    const validZones = zones.filter(
+      (z) => typeof z.latitude === "number" && typeof z.longitude === "number"
+    );
+
+    const bounds: [number, number][] = [];
+    validZones.forEach((z) => {
+      const lat = z.latitude as number;
+      const lng = z.longitude as number;
+      bounds.push([lat, lng]);
+
+      const isActive = z.status === "Active";
+      const color = z.criticalAlertsCount > 0 ? "#ef4444" : isActive ? "#16a34a" : "#f59e0b";
+
+      L.circleMarker([lat, lng], {
+        radius: 10,
+        color,
+        fillColor: color,
+        fillOpacity: 0.85,
+        weight: 2,
+      })
+        .addTo(map)
+        .on("click", () => handleSelectZone(z))
+        .bindPopup(
+          `<div style="min-width:170px;font-size:12px;">
+            <strong>${z.name}</strong> (${z.id})<br/>
+            <span>${z.location || ""}</span><br/>
+            <hr style="margin:4px 0;"/>
+            Meters: <b>${z.totalMeters}</b> | Customers: <b>${z.customersCount}</b><br/>
+            Consumption: <b>${z.monthlyConsumptionKwh.toLocaleString()} kWh</b><br/>
+            Critical Alerts: <b style="color:${z.criticalAlertsCount > 0 ? "#dc2626" : "#16a34a"}">${z.criticalAlertsCount}</b><br/>
+            Status: <b>${z.status}</b>
+          </div>`
+        );
+    });
+
+    if (bounds.length > 0) {
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
+    }
+  }, [zones, loading]);
+
   const toggleStatus = async (z: ZoneMapItem) => {
     const nextStatus = z.status === "Active" ? "Deactivated" : "Active";
     if (
@@ -71,17 +159,31 @@ export default function EnterpriseZonesMap() {
 
   const handleAddZone = async (e: FormEvent) => {
     e.preventDefault();
-    if (!zoneForm.name.trim()) {
-      toast.error("Zone name is required.");
+    if (!zoneForm.name.trim() || !zoneForm.location.trim() || !zoneForm.pincode.trim()) {
+      toast.error("Zone Name, Location, and Pincode are required.");
       return;
     }
+
+    const lat = Number(zoneForm.latitude);
+    const lng = Number(zoneForm.longitude);
+    if (zoneForm.latitude.trim() === "" || Number.isNaN(lat) || lat < -90 || lat > 90) {
+      toast.error("Latitude is required and must be between -90 and 90.");
+      return;
+    }
+    if (zoneForm.longitude.trim() === "" || Number.isNaN(lng) || lng < -180 || lng > 180) {
+      toast.error("Longitude is required and must be between -180 and 180.");
+      return;
+    }
+
     try {
       setSubmitting(true);
       await http.post("/Zones", {
         name: zoneForm.name.trim(),
-        location: zoneForm.location.trim() || undefined,
-        pincode: zoneForm.pincode.trim() || undefined,
+        location: zoneForm.location.trim(),
+        pincode: zoneForm.pincode.trim(),
         description: zoneForm.description.trim() || undefined,
+        latitude: lat,
+        longitude: lng,
         adminName: zoneForm.adminName.trim() || undefined,
         adminEmail: zoneForm.adminEmail.trim() || undefined,
         adminPhone: zoneForm.adminPhone.trim() || undefined,
@@ -92,6 +194,8 @@ export default function EnterpriseZonesMap() {
         location: "",
         pincode: "",
         description: "",
+        latitude: "",
+        longitude: "",
         adminName: "",
         adminEmail: "",
         adminPhone: "",
@@ -113,78 +217,150 @@ export default function EnterpriseZonesMap() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-500">
-          Manage operational zones, coordinates, and status across the enterprise.
-        </p>
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Zones &amp; Live Map</h1>
+          <p className="text-xs text-slate-500">Click any zone marker on the map to inspect its live metrics.</p>
+        </div>
         <button
+          type="button"
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
-          Add Zone
+          <Plus className="w-4 h-4" /> Create New Zone
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-      {zones.map((z) => (
-        <div
-          key={z.id}
-          className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs hover:shadow-md transition-shadow space-y-4"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <MapPin className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-semibold text-slate-900">
-                  {z.name} ({z.id})
-                </h3>
-                <p className="text-xs text-slate-500">{z.location}</p>
-              </div>
-            </div>
-            <StatusBadge status={z.status} />
-          </div>
+      {/* Interactive Leaflet Map */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm bg-white dark:bg-slate-900">
+        <div ref={mapContainerRef} className="w-full h-[520px] z-0" />
+      </div>
 
-          <div className="grid grid-cols-3 gap-3 text-center bg-slate-50 rounded-lg p-3">
+      {/* Selected Zone Details & Customers Panel */}
+      {selectedZone && (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] text-slate-500">Customers</p>
-              <p className="text-sm font-semibold text-slate-900">{z.customersCount}</p>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                {selectedZone.name} ({selectedZone.id})
+              </h2>
+              <p className="text-xs text-slate-500">
+                Address / Location: <strong>{selectedZone.location || "—"}</strong>
+              </p>
             </div>
-            <div>
-              <p className="text-[11px] text-slate-500">Consumption</p>
-              <p className="text-sm font-semibold text-slate-900">{z.monthlyConsumptionKwh} kWh</p>
-            </div>
-            <div>
-              <p className="text-[11px] text-slate-500">Critical Alerts</p>
-              <p className="text-sm font-semibold text-rose-600">{z.criticalAlertsCount}</p>
+            <div className="flex flex-wrap gap-3 text-xs">
+              <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+                Total Meters: <strong>{selectedZone.totalMeters}</strong>
+              </span>
+              <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+                Total Customers: <strong>{selectedZone.customersCount}</strong>
+              </span>
+              <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+                Consumption: <strong>{selectedZone.monthlyConsumptionKwh.toLocaleString()} kWh</strong>
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1">
-            {z.googleMapsUrl ? (
-              <a
-                href={z.googleMapsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:text-indigo-700"
-              >
-                <ExternalLink className="w-3.5 h-3.5" /> Open in Google Maps ({z.latitude},{" "}
-                {z.longitude})
-              </a>
+          <div>
+            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">
+              Customers in {selectedZone.name}
+            </h3>
+            {loadingCustomers ? (
+              <p className="text-xs text-slate-500">Loading customers...</p>
+            ) : zoneCustomers.length === 0 ? (
+              <p className="text-xs text-slate-500">No customers found in this zone.</p>
             ) : (
-              <span className="text-xs text-slate-400">No coordinates</span>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase">
+                    <tr>
+                      <th className="px-3 py-2">Customer ID</th>
+                      <th className="px-3 py-2">Name</th>
+                      <th className="px-3 py-2">Email</th>
+                      <th className="px-3 py-2">Phone</th>
+                      <th className="px-3 py-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {zoneCustomers.map((c) => (
+                      <tr key={c.id}>
+                        <td className="px-3 py-2 font-mono">{c.id}</td>
+                        <td className="px-3 py-2 font-medium">{c.name}</td>
+                        <td className="px-3 py-2">{c.email}</td>
+                        <td className="px-3 py-2">{c.phone || "—"}</td>
+                        <td className="px-3 py-2">{c.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
-
-            <button
-              onClick={() => toggleStatus(z)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium hover:bg-slate-50 cursor-pointer"
-            >
-              {z.status === "Active" ? "Deactivate" : "Activate"}
-            </button>
           </div>
         </div>
-      ))}
+      )}
+
+      {/* Tabular Zones List */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs uppercase">
+              <tr>
+                <th className="px-4 py-3">Zone</th>
+                <th className="px-4 py-3">Location</th>
+                <th className="px-4 py-3">Customers</th>
+                <th className="px-4 py-3">Consumption</th>
+                <th className="px-4 py-3">Critical Alerts</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Map</th>
+                <th className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {zones.map((z) => (
+                <tr
+                  key={z.id}
+                  onClick={() => handleSelectZone(z)}
+                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 cursor-pointer transition"
+                >
+                  <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="inline-flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-indigo-600 shrink-0" />
+                      {z.name} ({z.id})
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{z.location || "—"}</td>
+                  <td className="px-4 py-3 font-medium">{z.customersCount}</td>
+                  <td className="px-4 py-3 font-medium">{z.monthlyConsumptionKwh} kWh</td>
+                  <td className="px-4 py-3 font-semibold text-rose-600">{z.criticalAlertsCount}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge status={z.status} />
+                  </td>
+                  <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    {z.googleMapsUrl ? (
+                      <a
+                        href={z.googleMapsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> Google Maps
+                      </a>
+                    ) : (
+                      <span className="text-xs text-slate-400">No coordinates</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      onClick={() => toggleStatus(z)}
+                      className="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      {z.status === "Active" ? "Deactivate" : "Activate"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Add Zone Modal */}
@@ -243,6 +419,47 @@ export default function EnterpriseZonesMap() {
                   placeholder="Optional zone description"
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-600 focus:outline-none"
                 />
+              </div>
+
+              {/* GEOGRAPHIC COORDINATES */}
+              <div className="pt-2 border-t border-slate-200">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Geographic Coordinates
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Latitude *
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min={-90}
+                      max={90}
+                      required
+                      value={zoneForm.latitude}
+                      onChange={(e) => setZoneForm({ ...zoneForm, latitude: e.target.value })}
+                      placeholder="e.g. 12.9141"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Longitude *
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min={-180}
+                      max={180}
+                      required
+                      value={zoneForm.longitude}
+                      onChange={(e) => setZoneForm({ ...zoneForm, longitude: e.target.value })}
+                      placeholder="e.g. 74.8560"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="border-t border-slate-200 pt-3">

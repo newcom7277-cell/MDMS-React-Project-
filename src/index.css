@@ -1,66 +1,188 @@
 @import "tailwindcss";
-
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Global White (light) & Black (dark) theme support */
+/* =========================================================
+   Global Dark Mode & Light Mode Design Tokens
+   Ensures high-contrast readability across all pages, cards,
+   tables, forms, modals, and inputs.
+   ========================================================= */
 html.dark body {
-  background-color: #09090b;
-  color: #f4f4f5;
+  background-color: #020617;
+  color: #f1f5f9;
 }
 
-html.dark header,
-html.dark aside,
-html.dark .bg-white,
-html.dark .bg-white\/95,
-html.dark .bg-white\/90 {
-  background-color: #18181b !important;
-  color: #f4f4f5 !important;
+/* Cards, panels, and surfaces */
+html.dark .bg-white {
+  background-color: #0f172a !important;
 }
 
 html.dark .bg-slate-50,
-html.dark .bg-slate-100 {
-  background-color: #09090b !important;
+html.dark .bg-gray-50 {
+  background-color: #1e293b !important;
 }
 
+html.dark .bg-slate-100,
+html.dark .bg-gray-100 {
+  background-color: #1e293b !important;
+}
+
+/* Primary & secondary text */
 html.dark .text-slate-900,
 html.dark .text-slate-800,
-html.dark .text-slate-950,
 html.dark .text-gray-900,
 html.dark .text-gray-800 {
-  color: #f4f4f5 !important;
+  color: #f8fafc !important;
 }
 
 html.dark .text-slate-700,
+html.dark .text-gray-700 {
+  color: #e2e8f0 !important;
+}
+
 html.dark .text-slate-600,
-html.dark .text-gray-700,
 html.dark .text-gray-600 {
-  color: #d4d4d8 !important;
+  color: #cbd5e1 !important;
 }
 
 html.dark .text-slate-500,
 html.dark .text-slate-400,
 html.dark .text-gray-500,
 html.dark .text-gray-400 {
-  color: #a1a1aa !important;
+  color: #94a3b8 !important;
 }
 
-html.dark .hover\:bg-slate-50:hover,
-html.dark .hover\:bg-slate-50\/70:hover,
-html.dark .hover\:bg-slate-100:hover,
-html.dark .hover\:bg-gray-50:hover {
-  background-color: #27272a !important;
-}
-
+/* Borders & dividers */
 html.dark .border-slate-200,
 html.dark .border-slate-300,
-html.dark .border-slate-100 {
-  border-color: #27272a !important;
+html.dark .border-gray-200,
+html.dark .border-gray-300,
+html.dark .divide-slate-100 > :not(:last-child),
+html.dark .divide-slate-200 > :not(:last-child) {
+  border-color: #1e293b !important;
 }
 
+/* Inputs, selects, and textareas */
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #09090b !important;
-  color: #f4f4f5 !important;
-  border-color: #3f3f46 !important;
+  background-color: #0f172a;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+/* =========================================================
+   Global Header / Navbar Theme Rules (Light & Dark Mode)
+   ========================================================= */
+html:not(.dark) header {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+
+html:not(.dark) header h1,
+html:not(.dark) header h2,
+html:not(.dark) header button,
+html:not(.dark) header select,
+html:not(.dark) header a {
+  color: #0f172a !important;
+}
+
+html:not(.dark) header button:hover,
+html:not(.dark) header a:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html.dark header {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #1e293b !important;
+}
+
+html.dark header h1,
+html.dark header h2,
+html.dark header button,
+html.dark header select,
+html.dark header a {
+  color: #f8fafc !important;
+}
+
+html.dark header button:hover,
+html.dark header a:hover {
+  background-color: #1e293b !important;
+}
+
+/* =========================================================
+   Global Sidebar (<aside>) Theme Rules (Light & Dark Mode)
+   ========================================================= */
+html:not(.dark) aside {
+  background-color: #ffffff !important;
+  color: #334155 !important;
+  border-color: #e2e8f0 !important;
+}
+
+html:not(.dark) aside a,
+html:not(.dark) aside button {
+  color: #334155 !important;
+  opacity: 1 !important;
+}
+
+html:not(.dark) aside a svg,
+html:not(.dark) aside button svg {
+  color: #64748b !important;
+}
+
+html:not(.dark) aside a:hover,
+html:not(.dark) aside button:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html:not(.dark) aside a[class*="bg-indigo-"],
+html:not(.dark) aside a[aria-current="page"] {
+  background-color: #4f35eb !important;
+  color: #ffffff !important;
+}
+
+html:not(.dark) aside a[class*="bg-indigo-"] svg,
+html:not(.dark) aside a[aria-current="page"] svg {
+  color: #ffffff !important;
+}
+
+html.dark aside {
+  background-color: #0f172a !important;
+  color: #cbd5e1 !important;
+  border-color: #334155 !important;
+}
+
+html.dark aside a,
+html.dark aside button {
+  color: #cbd5e1 !important;
+  opacity: 1 !important;
+}
+
+html.dark aside a svg,
+html.dark aside button svg {
+  color: #94a3b8 !important;
+}
+
+html.dark aside a:hover,
+html.dark aside button:hover {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+}
+
+html.dark aside a[class*="bg-indigo-"],
+html.dark aside a[aria-current="page"] {
+  background-color: #4f35eb !important;
+  color: #ffffff !important;
+}
+
+html.dark aside a[class*="bg-indigo-"] svg,
+html.dark aside a[aria-current="page"] svg {
+  color: #ffffff !important;
 }
