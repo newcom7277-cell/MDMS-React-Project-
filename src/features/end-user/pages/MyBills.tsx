@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { toast } from "react-toastify";
 import http from "../../auth/services/http";
@@ -19,6 +20,7 @@ interface BillItem {
 // End-User Bills page: server-side paginated bills with status filter and PDF download
 export const MyBills = () => {
   const { user } = useUser();
+  const navigate = useNavigate();
   const [bills, setBills] = useState<BillItem[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -98,7 +100,15 @@ export const MyBills = () => {
                 <td className="px-4 py-3">
                   <StatusBadge status={b.status} />
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3 text-right space-x-2">
+                  {b.status !== "Paid" && (
+                    <button
+                      onClick={() => navigate(`/user/pay/${b.id}`)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 cursor-pointer"
+                    >
+                      Pay Now
+                    </button>
+                  )}
                   <button
                     onClick={() => downloadPdf(b.id)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer"

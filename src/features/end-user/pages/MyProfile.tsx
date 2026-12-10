@@ -46,11 +46,16 @@ export const MyProfile = () => {
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
+    const cleanPhone = phone.trim();
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      toast.error("Phone number must be exactly 10 digits.");
+      return;
+    }
     setSaving(true);
     try {
       await http.put("/settings/profile", {
         name,
-        phone,
+        phone: cleanPhone,
         address,
         notificationPrefs: JSON.stringify({ email: emailNotif, sms: smsNotif, inApp: true }),
       });
@@ -95,18 +100,32 @@ export const MyProfile = () => {
           <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-            required
+            disabled
+            readOnly
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-slate-100 text-slate-500 cursor-not-allowed"
           />
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">Phone</label>
           <input
+            type="tel"
+            inputMode="numeric"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            maxLength={10}
+            pattern="\d{10}"
+            placeholder="10-digit mobile number"
+            className={`w-full px-3 py-2 text-sm border rounded-lg ${
+              phone.length > 0 && !/^\d{10}$/.test(phone)
+                ? "border-rose-500 focus:outline-rose-500"
+                : "border-slate-300"
+            }`}
           />
+          {phone.length > 0 && !/^\d{10}$/.test(phone) && (
+            <p className="mt-1 text-xs text-rose-600">
+              Phone number must be exactly 10 digits ({phone.length}/10).
+            </p>
+          )}
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">Address</label>

@@ -36,11 +36,18 @@ export const Login = () => {
     try {
       setLoading(true);
       const res = await loginUser({ email: email.trim(), password });
+      const accessToken = res.accessToken;
+      const refreshToken = res.refreshToken;
+      const loggedInUser = res.user;
 
-      setTokens(res.accessToken, res.refreshToken);
-      setUser(res.user);
+      if (!accessToken || !loggedInUser) {
+        throw new Error("Login response did not include a session.");
+      }
 
-      const role = res.user.role.toLowerCase();
+      setTokens(accessToken, refreshToken);
+      setUser(loggedInUser);
+
+      const role = loggedInUser.role.toLowerCase();
       if (role === "enterprise") {
         navigate("/enterprise", { replace: true });
       } else if (role === "zone_admin") {

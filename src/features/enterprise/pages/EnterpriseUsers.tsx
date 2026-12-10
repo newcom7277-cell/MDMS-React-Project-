@@ -107,44 +107,28 @@ export default function EnterpriseUsers() {
     <div className="space-y-4">
       {/* Zone Filter Pills */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Zone-Wise Users & Roles
+              Zone-Wise Users &amp; Roles
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Select a zone to view and manage its customers ({totalCount} matching)
             </p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => handleZoneSelect("")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-              selectedZoneId === ""
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-            }`}
+          <select
+            value={selectedZoneId}
+            onChange={(e) => handleZoneSelect(e.target.value)}
+            className="px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg min-w-[220px]"
           >
-            All Zones
-          </button>
-
-          {zones.map((zone) => (
-            <button
-              key={zone.id}
-              type="button"
-              onClick={() => handleZoneSelect(zone.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                selectedZoneId === zone.id
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-              }`}
-            >
-              {zone.name} ({zone.id})
-            </button>
-          ))}
+            <option value="">All Zones</option>
+            {zones.map((zone) => (
+              <option key={zone.id} value={zone.id}>
+                {zone.name} ({zone.id})
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 

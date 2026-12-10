@@ -13,10 +13,11 @@ export const ZoneDashboard = () => {
   const [dashboard, setDashboard] = useState<ZoneDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [lastSynced, setLastSynced] = useState("");
 
-  // Fetch dashboard data when zoneId is available
+  // Fetch dashboard data when zoneId is available + poll every 10s for live updates
   useEffect(() => {
-    const fetchDashboard = async () => {
+    const fetchDashboard = async (silent = false) => {
       if (!user?.zoneId) {
         setError("Zone ID is not available for this user.");
         setLoading(false);
@@ -24,19 +25,22 @@ export const ZoneDashboard = () => {
       }
 
       try {
-        setLoading(true);
+        if (!silent) setLoading(true);
         setError("");
         const data = await getZoneDashboard(user.zoneId);
         setDashboard(data);
+        setLastSynced(new Date().toLocaleTimeString());
       } catch (err) {
         console.error("Failed to load zone dashboard:", err);
-        setError("Unable to load dashboard data.");
+        if (!silent) setError("Unable to load dashboard data.");
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     };
 
     fetchDashboard();
+    const timer = setInterval(() => fetchDashboard(true), 10000);
+    return () => clearInterval(timer);
   }, [user?.zoneId]);
 
   if (loading) {
@@ -86,6 +90,7 @@ export const ZoneDashboard = () => {
 
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Welcome, <span className="font-semibold text-slate-700 dark:text-slate-200">{dashboard.adminName}</span>
+          {lastSynced && <span className="ml-2 text-emerald-600 dark:text-emerald-400">• Synced {lastSynced}</span>}
         </p>
       </div>
 
